@@ -1,6 +1,9 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8080/api'; // preguntarle a sarmiento si esta bien la url, o si es otra, o si se puede configurar en un .env para no hardcodearla aca
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+
+console.log('API URL:', API_BASE_URL);
+console.log('Environment Mode:', import.meta.env.MODE);
 
 const client = axios.create({
   baseURL: API_BASE_URL,
