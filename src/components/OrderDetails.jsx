@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { api } from '../api/client';
+import { getOrderDetails } from '../api/client';
 
 export default function OrderDetails({ orderId }) {
   const [orderDetails, setOrderDetails] = useState(null);
@@ -15,7 +15,7 @@ export default function OrderDetails({ orderId }) {
     setLoading(true);
     setError(null);
 
-    api.getOrderDetails(orderId)
+    getOrderDetails(orderId)
       .then((res) => {
         setOrderDetails(res.data);
         setLoading(false);

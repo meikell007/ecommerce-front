@@ -1,5 +1,5 @@
 # ============================================================
-# Dockerfile — E-commerce Front (React + Vite)
+# Dockerfile — E-commerce Front (React + Vite + Nginx)
 # ============================================================
 
 # ---------- Etapa 1: Build ----------
@@ -7,33 +7,30 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copiar descriptores de dependencias primero (cache de capas)
 COPY package*.json ./
 RUN npm ci
 
-# Copiar código fuente y compilar
 COPY . .
+
+# Las llamadas API van a /api/... (mismo origen, sin CORS)
 ARG VITE_API_URL
-ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_API_URL=${VITE_API_URL:-/api}
+
 RUN npm run build
 
-# ---------- Etapa 2: Runtime ----------
-FROM node:18-alpine
+# ---------- Etapa 2: Nginx Runtime ----------
+FROM nginx:alpine
 
-WORKDIR /app
+# Copiar los archivos estáticos compilados
+COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Usuario no-root por seguridad
-RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
+# Copiar el template de nginx
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
-# Instalar serve para servir archivos estáticos
-RUN npm install -g serve
-
-# Copiar solo la carpeta dist (generada en el build)
-COPY --from=builder --chown=nextjs:nodejs /app/dist ./dist
-
-USER nextjs
+# El API Gateway ID se inyecta en tiempo de ejecución (no en build)
+# nginx:alpine usa envsubst automáticamente en /etc/nginx/templates/*.template
+ENV API_GATEWAY_ID=placeholder
 
 EXPOSE 5173
 
-# Servir la aplicación
-CMD ["serve", "-s", "dist", "-l", "5173"]
+CMD ["nginx", "-g", "daemon off;"]

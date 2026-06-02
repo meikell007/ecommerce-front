@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Store from './pages/Store';
 import ControlPanel from './pages/ControlPanel';
-import { api } from './api/client';
+import { getUserDashboard } from './api/client';
 import './App.css';
 
 function App() {
@@ -15,7 +15,7 @@ function App() {
   // Fetch user profile dashboard when userId changes
   useEffect(() => {
     setLoading(true);
-    api.getUserDashboard(userId)
+    getUserDashboard(userId)
       .then((res) => {
         setCurrentUser(res.data);
         setIsMockMode(res.isMock);
@@ -23,6 +23,7 @@ function App() {
       })
       .catch((err) => {
         console.error('Error fetching dashboard:', err);
+        setIsMockMode(true);
         setLoading(false);
       });
   }, [userId]);

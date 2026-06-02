@@ -1,80 +1,5 @@
-import React, { useState } from 'react';
-
-// MOCK PRODUCTS FOR THE STORE
-const PRODUCTS = [
-  {
-    id: 'prod1',
-    name: 'Teléfono Inteligente X100',
-    price: 850000,
-    category: 'Electrónica',
-    stock: 15,
-    image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&q=80&w=400',
-    description: 'Pantalla OLED de última generación, cámara de 108MP y batería de larga duración.'
-  },
-  {
-    id: 'prod2',
-    name: 'Portátil WorkPro 15',
-    price: 2200000,
-    category: 'Electrónica',
-    stock: 8,
-    image: 'https://images.unsplash.com/photo-1496181130204-755241524eab?auto=format&fit=crop&q=80&w=400',
-    description: 'Procesador de alto rendimiento, 16GB de RAM y SSD ultra rápido para productividad.'
-  },
-  {
-    id: 'prod3',
-    name: 'Auriculares Bluetooth Z5',
-    price: 120000,
-    category: 'Electrónica',
-    stock: 25,
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=400',
-    description: 'Cancelación activa de ruido, audio de alta resolución y 30 horas de autonomía.'
-  },
-  {
-    id: 'prod4',
-    name: 'Reloj Inteligente FitTrack',
-    price: 350000,
-    category: 'Electrónica',
-    stock: 3,
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&q=80&w=400',
-    description: 'Monitoreo de ritmo cardíaco, GPS integrado y resistencia al agua premium.'
-  },
-  {
-    id: 'prod5',
-    name: 'Mochila de Viaje Ergonómica',
-    price: 90000,
-    category: 'Hogar',
-    stock: 50,
-    image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&q=80&w=400',
-    description: 'Espaciosa, impermeable, con compartimento seguro para laptop y diseño ergonómico.'
-  },
-  {
-    id: 'prod6',
-    name: 'Camiseta Algodón Orgánico',
-    price: 45000,
-    category: 'Ropa',
-    stock: 100,
-    image: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&q=80&w=400',
-    description: 'Fabricada con 100% algodón orgánico, suave con la piel y amigable con el medio ambiente.'
-  },
-  {
-    id: 'prod7',
-    name: 'Cafetera Espresso Premium',
-    price: 480000,
-    category: 'Hogar',
-    stock: 12,
-    image: 'https://images.unsplash.com/photo-1517256064527-09c53b2d0bc6?auto=format&fit=crop&q=80&w=400',
-    description: 'Bomba italiana de 19 bares para un espresso perfecto con crema densa.'
-  },
-  {
-    id: 'prod8',
-    name: 'Balón de Fútbol Profesional',
-    price: 150000,
-    category: 'Deportes',
-    stock: 20,
-    image: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&q=80&w=400',
-    description: 'Balón oficial de alta durabilidad y excelente control de trayectoria.'
-  }
-];
+import React, { useState, useEffect } from 'react';
+import { getAllProducts, getProductsByCategory } from '../api/client';
 
 export default function Store({
   currentUser,
@@ -87,18 +12,51 @@ export default function Store({
   onClearCart,
   isMockMode
 }) {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
 
-  // Filter products by search term and category
-  const filteredProducts = PRODUCTS.filter((product) => {
+  // Cargar productos desde la API
+  useEffect(() => {
+    setLoading(true);
+    const fetchProducts = selectedCategory === 'Todos'
+      ? getAllProducts()
+      : getProductsByCategory(selectedCategory);
+
+    fetchProducts
+      .then((res) => {
+        // Mapear al formato que espera la tienda
+        const mapped = res.data.map((p) => ({
+          id: p.id,
+          name: p.name,
+          price: parseFloat(p.price) || 0,
+          category: p.category || 'General',
+          brand: p.brand || '',
+          stock: parseInt(p.quantityAvailable) || 0,
+          salePercentage: parseFloat(p.salePercentage) || 0,
+          description: `${p.brand ? 'Marca: ' + p.brand + '. ' : ''}Disponible: ${p.quantityAvailable || 0} unidades.${p.salePercentage > 0 ? ' ¡' + p.salePercentage + '% de descuento!' : ''}`,
+        }));
+        setProducts(mapped);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error('Error fetching products:', err);
+        setLoading(false);
+      });
+  }, [selectedCategory]);
+
+  // Obtener categorías únicas de los productos
+  const categories = ['Todos', ...new Set(products.map((p) => p.category))];
+
+  // Filter products by search term
+  const filteredProducts = products.filter((product) => {
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           product.description.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === 'Todos' || product.category === selectedCategory;
-    return matchesSearch && matchesCategory;
+    return matchesSearch;
   });
 
   const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
@@ -125,7 +83,7 @@ export default function Store({
           <svg className="w-4 h-4 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span><strong>Modo Simulado Activo:</strong> El backend local no está disponible. Mostrando datos locales de demostración de forma interactiva.</span>
+          <span><strong>Modo Sin Conexión:</strong> No se pudo conectar al backend. Verifica que los contenedores estén corriendo.</span>
         </div>
       )}
 
@@ -171,9 +129,7 @@ export default function Store({
         <div className="flex items-center space-x-6">
           <nav className="hidden md:flex space-x-6 text-sm font-medium text-gray-600">
             <span className="hover:text-indigo-600 cursor-pointer transition-colors" onClick={() => setSelectedCategory('Todos')}>Inicio</span>
-            <span className="hover:text-indigo-600 cursor-pointer transition-colors" onClick={() => setSelectedCategory('Electrónica')}>Categorías</span>
             <span className="hover:text-indigo-600 cursor-pointer transition-colors">Ofertas</span>
-            <span className="hover:text-indigo-600 cursor-pointer transition-colors">Marcas</span>
           </nav>
 
           <div className="h-6 w-[1px] bg-gray-200 hidden md:block"></div>
@@ -264,8 +220,8 @@ export default function Store({
 
       {/* Main Layout Grid */}
       <div className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 flex flex-col md:flex-row space-y-8 md:space-y-0 md:space-x-8">
-        
-        {/* Sidebar categories (Matches image structure) */}
+
+        {/* Sidebar categories */}
         <aside className="w-full md:w-1/4 flex-shrink-0">
           <div className="bg-white rounded-2xl border border-gray-200/75 p-5 shadow-sm sticky top-24">
             <h3 className="text-base font-bold text-gray-800 mb-4 flex items-center space-x-2">
@@ -274,9 +230,9 @@ export default function Store({
               </svg>
               <span>Categorías</span>
             </h3>
-            
+
             <div className="space-y-1">
-              {['Todos', 'Electrónica', 'Ropa', 'Hogar', 'Deportes'].map((cat) => (
+              {categories.map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
@@ -284,7 +240,7 @@ export default function Store({
                 >
                   <span>{cat}</span>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${selectedCategory === cat ? 'bg-indigo-200 text-indigo-800' : 'bg-gray-100 text-gray-400'}`}>
-                    {cat === 'Todos' ? PRODUCTS.length : PRODUCTS.filter(p => p.category === cat).length}
+                    {cat === 'Todos' ? products.length : products.filter(p => p.category === cat).length}
                   </span>
                 </button>
               ))}
@@ -292,8 +248,8 @@ export default function Store({
 
             <div className="border-t border-gray-100 mt-6 pt-6">
               <div className="bg-gradient-to-br from-indigo-50 to-indigo-100/50 p-4 rounded-xl border border-indigo-100">
-                <h4 className="text-xs font-bold text-indigo-900 mb-1">¡Descuento de Temporada!</h4>
-                <p className="text-[11px] text-indigo-700 leading-relaxed">Usa el código <strong>COLESMANIS15</strong> en tu carrito para obtener 15% extra.</p>
+                <h4 className="text-xs font-bold text-indigo-900 mb-1">¡Conectado a DynamoDB!</h4>
+                <p className="text-[11px] text-indigo-700 leading-relaxed">Productos cargados desde <strong>AWS DynamoDB</strong> vía API Gateway + Lambda.</p>
               </div>
             </div>
           </div>
@@ -304,16 +260,18 @@ export default function Store({
           <div className="flex items-center justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold text-gray-900">Nuestros Productos</h2>
-              <p className="text-xs text-gray-500 mt-1">Mostrando {filteredProducts.length} productos en la categoría <strong>{selectedCategory}</strong></p>
-            </div>
-
-            {/* Layout switch or filter tags */}
-            <div className="text-xs text-gray-400 font-medium">
-              Orden: <span className="text-gray-700 font-semibold cursor-pointer underline">Destacados</span>
+              <p className="text-xs text-gray-500 mt-1">
+                {loading ? 'Cargando...' : `Mostrando ${filteredProducts.length} productos en ${selectedCategory}`}
+              </p>
             </div>
           </div>
 
-          {filteredProducts.length === 0 ? (
+          {loading ? (
+            <div className="bg-white border border-gray-200 rounded-2xl p-12 text-center shadow-sm">
+              <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+              <p className="text-sm text-gray-500 mt-4">Cargando productos desde DynamoDB...</p>
+            </div>
+          ) : filteredProducts.length === 0 ? (
             <div className="bg-white border border-gray-200 rounded-2xl p-12 text-center shadow-sm">
               <div className="w-16 h-16 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -321,7 +279,7 @@ export default function Store({
                 </svg>
               </div>
               <h3 className="text-lg font-bold text-gray-800 mb-2">No encontramos coincidencias</h3>
-              <p className="text-sm text-gray-500 max-w-md mx-auto">No hay productos que coincidan con la búsqueda "{searchTerm}". Intenta buscar algo diferente o borra el filtro de búsqueda.</p>
+              <p className="text-sm text-gray-500 max-w-md mx-auto">No hay productos que coincidan con "{searchTerm}".</p>
               <button
                 onClick={() => { setSearchTerm(''); setSelectedCategory('Todos'); }}
                 className="mt-4 inline-flex bg-indigo-600 text-white font-bold text-xs px-4 py-2 rounded-xl hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100"
@@ -334,24 +292,32 @@ export default function Store({
               {filteredProducts.map((product) => {
                 const isOutOfStock = product.stock <= 0;
                 const quantityInCart = cart.find(item => item.id === product.id)?.qty || 0;
+                const discountedPrice = product.salePercentage > 0
+                  ? product.price * (1 - product.salePercentage / 100)
+                  : product.price;
 
                 return (
                   <div
                     key={product.id}
                     className="group bg-white rounded-2xl border border-gray-200/80 hover:border-indigo-200 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col"
                   >
-                    {/* Product Image */}
-                    <div className="h-48 bg-gray-100 overflow-hidden relative">
-                      <img
-                        src={product.image}
-                        alt={product.name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      />
+                    {/* Product Image Placeholder */}
+                    <div className="h-48 bg-gradient-to-br from-indigo-100 to-indigo-200 overflow-hidden relative flex items-center justify-center">
+                      <span className="text-6xl opacity-30 group-hover:scale-125 transition-transform duration-500">
+                        {product.category === 'Electrónicos' ? '🖥️' :
+                         product.category === 'Moda' ? '👕' :
+                         product.category === 'Libros' ? '📚' : '📦'}
+                      </span>
                       <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-indigo-700 font-bold text-[10px] uppercase px-2 py-0.5 rounded-lg border border-indigo-100 shadow-sm">
                         {product.category}
                       </span>
+                      {product.salePercentage > 0 && (
+                        <span className="absolute top-3 right-3 bg-rose-500 text-white font-extrabold text-[10px] uppercase px-2 py-0.5 rounded-lg shadow-sm">
+                          -{product.salePercentage}%
+                        </span>
+                      )}
                       {product.stock <= 5 && !isOutOfStock && (
-                        <span className="absolute top-3 right-3 bg-rose-500 text-white font-extrabold text-[9px] uppercase px-2 py-0.5 rounded-lg shadow-sm">
+                        <span className="absolute bottom-3 left-3 bg-amber-500 text-white font-extrabold text-[9px] uppercase px-2 py-0.5 rounded-lg shadow-sm">
                           ¡Últimas {product.stock} unidades!
                         </span>
                       )}
@@ -366,14 +332,30 @@ export default function Store({
                         <p className="text-xs text-gray-500 mt-1.5 line-clamp-2 leading-relaxed">
                           {product.description}
                         </p>
+                        {product.brand && (
+                          <p className="text-[10px] text-gray-400 mt-1 font-medium">Marca: {product.brand}</p>
+                        )}
                       </div>
 
                       <div className="mt-5">
                         {/* Price & Stock */}
                         <div className="flex items-baseline justify-between mb-3.5">
-                          <span className="text-lg font-extrabold text-gray-900">
-                            {formatCOP(product.price)}
-                          </span>
+                          <div>
+                            {product.salePercentage > 0 ? (
+                              <>
+                                <span className="text-lg font-extrabold text-rose-600">
+                                  {formatCOP(discountedPrice)}
+                                </span>
+                                <span className="text-xs text-gray-400 line-through ml-1.5">
+                                  {formatCOP(product.price)}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-lg font-extrabold text-gray-900">
+                                {formatCOP(product.price)}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-xs text-gray-400 font-medium">
                             Stock: <strong className="text-gray-600 font-semibold">{product.stock}</strong>
                           </span>
@@ -445,7 +427,7 @@ export default function Store({
                           </svg>
                         </div>
                         <h4 className="text-xl font-bold text-gray-800">¡Pedido Exitoso!</h4>
-                        <p className="text-sm text-gray-500 mt-2">Hemos procesado tu compra exitosamente en colesmanisORG. Tu pedido está en camino.</p>
+                        <p className="text-sm text-gray-500 mt-2">Hemos procesado tu compra exitosamente en colesmanisORG.</p>
                       </div>
                     ) : cart.length === 0 ? (
                       <div className="flex flex-col items-center justify-center h-full text-center text-gray-400 p-6">
@@ -453,18 +435,22 @@ export default function Store({
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                         </svg>
                         <p className="text-sm font-semibold text-gray-500">Tu carrito está vacío</p>
-                        <p className="text-xs text-gray-400 mt-1">¡Añade algunos productos a tu bolsa para comenzar a comprar!</p>
+                        <p className="text-xs text-gray-400 mt-1">¡Añade algunos productos para comenzar!</p>
                       </div>
                     ) : (
                       cart.map((item) => (
                         <div key={item.id} className="flex space-x-3 p-3 bg-gray-50 rounded-xl border border-gray-100">
-                          <img src={item.image} alt={item.name} className="w-16 h-16 object-cover rounded-lg bg-white" />
+                          <div className="w-16 h-16 bg-indigo-100 rounded-lg flex items-center justify-center text-2xl flex-shrink-0">
+                            {item.category === 'Electrónicos' ? '🖥️' :
+                             item.category === 'Moda' ? '👕' :
+                             item.category === 'Libros' ? '📚' : '📦'}
+                          </div>
                           <div className="flex-1 flex flex-col justify-between">
                             <div>
                               <h5 className="text-xs font-bold text-gray-800 line-clamp-1">{item.name}</h5>
                               <p className="text-xs font-semibold text-indigo-600 mt-0.5">{formatCOP(item.price)}</p>
                             </div>
-                            
+
                             <div className="flex items-center justify-between mt-2">
                               {/* Quantity selectors */}
                               <div className="flex items-center space-x-2 bg-white rounded-lg border border-gray-200 px-1 py-0.5">
@@ -483,7 +469,7 @@ export default function Store({
                                   +
                                 </button>
                               </div>
-                              
+
                               <button
                                 onClick={() => onRemoveFromCart(item.id)}
                                 className="text-xs text-rose-500 hover:text-rose-700 font-bold"
@@ -543,16 +529,17 @@ export default function Store({
               </div>
               <span className="text-base font-bold text-white tracking-tight">colesmanisORG</span>
             </div>
-            <p className="leading-relaxed text-[11px]">Plataforma de compras seguras, inteligentes e integradas en tiempo real a nivel nacional.</p>
+            <p className="leading-relaxed text-[11px]">Plataforma de compras seguras conectada a DynamoDB mediante arquitectura serverless.</p>
           </div>
 
           <div>
             <h4 className="text-white font-semibold mb-3 uppercase tracking-wider text-[10px]">Tienda</h4>
             <ul className="space-y-2 text-[11px]">
-              <li className="hover:text-indigo-400 cursor-pointer" onClick={() => setSelectedCategory('Electrónica')}>Electrónica</li>
-              <li className="hover:text-indigo-400 cursor-pointer" onClick={() => setSelectedCategory('Ropa')}>Moda & Ropa</li>
-              <li className="hover:text-indigo-400 cursor-pointer" onClick={() => setSelectedCategory('Hogar')}>Hogar & Decoración</li>
-              <li className="hover:text-indigo-400 cursor-pointer" onClick={() => setSelectedCategory('Deportes')}>Deporte & Fitness</li>
+              {categories.filter(c => c !== 'Todos').slice(0, 4).map(cat => (
+                <li key={cat} className="hover:text-indigo-400 cursor-pointer" onClick={() => setSelectedCategory(cat)}>
+                  {cat}
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -578,7 +565,7 @@ export default function Store({
         </div>
 
         <div className="max-w-7xl mx-auto px-6 border-t border-gray-800/60 mt-8 pt-6 flex flex-col sm:flex-row justify-between items-center text-[10px] text-gray-500">
-          <p>© 2026 colesmanisORG. Todos los derechos reservados. Ejecución local segura.</p>
+          <p>© 2026 colesmanisORG. Todos los derechos reservados. Arquitectura Serverless AWS.</p>
           <div className="flex space-x-4 mt-4 sm:mt-0">
             <span className="hover:text-gray-400 cursor-pointer">Garantía Segura</span>
             <span className="hover:text-gray-400 cursor-pointer">Colombia</span>
